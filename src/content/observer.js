@@ -4,6 +4,7 @@
   const FCC = root.FCC;
   const candidateSelector = [
     "[role='article']",
+    "[aria-posinset]",
     "[role='dialog']",
     "[role='menu']",
     "[role='region'][aria-label]",
@@ -61,7 +62,7 @@
     return (
       getSectionHideTarget(element) ||
       element.closest(
-        "[role='article'], [role='listitem'], [role='dialog'], [role='menu'], [role='region'][aria-label], li",
+        "[role='article'], [aria-posinset], [role='listitem'], [role='dialog'], [role='menu'], [role='region'][aria-label], li",
       ) ||
       element.closest("[data-fcc-facebook-kind]") ||
       element

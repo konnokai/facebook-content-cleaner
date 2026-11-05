@@ -50,6 +50,16 @@
     return normalizeText(values.join(" "));
   }
 
+  // 現行版面把「為你推薦」「贊助」放在作者名稱同一列，不再是 header。
+  function collectBylineText(element) {
+    const profile = element.querySelector("[data-ad-rendering-role='profile_name']");
+    let row = profile;
+    while (row?.parentElement && row.parentElement.children.length === 1) {
+      row = row.parentElement;
+    }
+    return normalizeText(row?.parentElement?.textContent);
+  }
+
   function isContentReelLink(link) {
     const href = normalizeText(link.getAttribute("href"));
     return (
@@ -85,13 +95,15 @@
       isInDialog,
       text: normalizeText(element.textContent),
       headerText,
+      bylineText: collectBylineText(element),
       labels: labelsFound,
       headerLabels,
       facebookKind: normalizeText(element.getAttribute("data-fcc-facebook-kind")),
       pagelet: normalizeText(element.getAttribute("data-pagelet")),
       reelSource: normalizeText(element.getAttribute("data-fcc-reel-source")),
       hrefs,
-      isArticle: role === "article",
+      // 動態消息的卡片現在是 div[aria-posinset]，沒有 role="article"。
+      isFeedUnit: role === "article" || element.hasAttribute("aria-posinset"),
       isDialog: role === "dialog" || role === "menu",
       hasReelLink: links.some(isContentReelLink),
       hasAdLink: hrefs.some((href) => /\/(?:ads|ad_center)(?:\/|\?|$)/.test(href)),
@@ -103,13 +115,14 @@
       signals.facebookKind === "sponsored" ||
       signals.hasAdLink ||
       hasPhrase(signals.headerText, labels.sponsored) ||
+      hasPhrase(signals.bylineText, labels.sponsored) ||
       listHasPhrase(signals.headerLabels, labels.sponsored)
     );
   }
 
   function semanticSection(signals, sectionLabels) {
     return (
-      !signals.isArticle &&
+      !signals.isFeedUnit &&
       !signals.isInDialog &&
       (hasPhrase(signals.headerText, sectionLabels) ||
         listHasPhrase(signals.labels, sectionLabels))
@@ -188,7 +201,7 @@
           !signals.path.startsWith("/marketplace") &&
           !signals.path.startsWith("/search") &&
           (signals.facebookKind === "sponsored" ||
-            (signals.isArticle && sponsoredHeader(signals)))
+            (signals.isFeedUnit && sponsoredHeader(signals)))
         );
       },
     },
@@ -198,7 +211,9 @@
       matches(signals) {
         return (
           signals.facebookKind === "suggested" ||
-          (signals.isArticle && hasPhrase(signals.headerText, labels.suggested))
+          (signals.isFeedUnit &&
+            (hasPhrase(signals.headerText, labels.suggested) ||
+              hasPhrase(signals.bylineText, labels.suggested)))
         );
       },
     },
@@ -238,6 +253,7 @@
   }
 
   Object.assign(FCC, {
+    collectBylineText,
     collectSignals,
     findMatchingRule,
     isContentReelLink,

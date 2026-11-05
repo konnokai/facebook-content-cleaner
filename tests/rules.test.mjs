@@ -31,19 +31,26 @@ function parseFixtures(source) {
     const labels = [...whole.matchAll(/aria-label="([^"]+)"/gi)].map((value) => FCC.normalizeText(value[1]));
     const headers = [...inner.matchAll(/<(?:header|h[1-4])[^>]*>([\s\S]*?)<\/(?:header|h[1-4])>/gi)];
     const headerSource = headers.map((value) => value[1]).join(" ");
+    // 作者名稱和「為你推薦」「贊助」標籤位在同一個 div 列。
+    const byline = inner.match(
+      /<div\b[^>]*>\s*<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>([\s\S]*?)<\/div>/i,
+    );
 
     fixtures.set(name, {
       role: FCC.normalizeText(attribute(outerAttributes, "role")),
       path: FCC.normalizeText(attribute(outerAttributes, "data-path")),
       text: text(inner),
       headerText: text(headerSource),
+      bylineText: byline ? text(`${byline[1]} ${byline[2]}`) : "",
       labels,
       headerLabels: [...headerSource.matchAll(/aria-label="([^"]+)"/gi)].map((value) => FCC.normalizeText(value[1])),
       facebookKind: FCC.normalizeText(attribute(outerAttributes, "data-fcc-facebook-kind")),
       pagelet: FCC.normalizeText(attribute(outerAttributes, "data-pagelet")),
       reelSource: FCC.normalizeText(attribute(outerAttributes, "data-fcc-reel-source")),
       hrefs,
-      isArticle: FCC.normalizeText(attribute(outerAttributes, "role")) === "article",
+      isFeedUnit:
+        FCC.normalizeText(attribute(outerAttributes, "role")) === "article" ||
+        /\baria-posinset\b/.test(outerAttributes),
       isDialog: ["dialog", "menu"].includes(FCC.normalizeText(attribute(outerAttributes, "role"))),
       isInDialog: ["dialog", "menu"].includes(FCC.normalizeText(attribute(outerAttributes, "role"))),
       hasReelLink: hrefs.some(
@@ -164,6 +171,25 @@ test("a settings change affects the next match immediately", () => {
   const signals = positive.get("removeSuggested");
   assert.equal(FCC.findMatchingRule(signals, settingsFor("removeSuggested"))?.key, "removeSuggested");
   assert.equal(FCC.findMatchingRule(signals, settingsFor("removeSponsored")), null);
+});
+
+test("suggested label next to the author hides a feed card without an article role", () => {
+  const settings = settingsFor("removeSuggested");
+  assert.equal(
+    FCC.findMatchingRule(positive.get("removeSuggestedByline"), settings)?.key,
+    "removeSuggested",
+  );
+  assert.equal(FCC.findMatchingRule(negative.get("removeSuggestedByline"), settings), null);
+});
+
+test("byline text comes from the row next to the author name", () => {
+  const byline = { children: [{}, {}], textContent: "Example User 為你推薦 · 16 小時前" };
+  const wrapper = { children: [{}], parentElement: byline };
+  const span = { children: [{}], parentElement: wrapper };
+  const profile = { children: [{}], parentElement: span };
+  const element = { querySelector: () => profile };
+
+  assert.equal(FCC.collectBylineText(element), "example user 為你推薦 · 16 小時前");
 });
 
 test("Facebook internal markers match feed cards without article roles", () => {
