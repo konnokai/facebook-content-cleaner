@@ -9,8 +9,8 @@
   function classifyFeedUnit(feedUnit, unitTypename) {
     if (!feedUnit || typeof feedUnit !== "object") return "";
     if (feedUnit.sponsored_data?.ad_id || feedUnit.th_dat_spo != null) return "sponsored";
+    // CAN_SUBSCRIBE 只代表「你還沒追蹤這位作者」，不是推薦訊號。
     if (
-      feedUnit.actors?.[0]?.subscribe_status === "CAN_SUBSCRIBE" ||
       feedUnit.to?.viewer_forum_join_state === "CAN_JOIN" ||
       unitTypename === "GroupsYouShouldJoinFeedUnit"
     ) {
@@ -19,24 +19,56 @@
     return "";
   }
 
-  function hasSuggestedProfileAction(element, locationLike) {
-    const profiles = [
-      ...(element?.querySelectorAll("[data-ad-rendering-role='profile_name']") || []),
-      ...(element?.querySelectorAll("header") || []),
-    ];
-    // Shared posts can contain another profile scope with its own join CTA.
-    const profile = profiles[0];
-    if (!profile) return false;
-    const hasAction = ["[role='button']", "button", "a"].some((selector) =>
+  // 朋友留言或朋友被標註時，作者名稱上方會多一行動態，這種貼文要保留。
+  const socialContextLabels = Object.freeze([
+    "已留言回應",
+    "被標註",
+    "被標記",
+    "commented on",
+    "tagged in",
+  ]);
+
+  const ctaLabels = /^(加入|追蹤|join|follow)$/i;
+
+  function getProfileScope(element) {
+    return (
+      element?.querySelectorAll("[data-ad-rendering-role='profile_name']")[0] ||
+      element?.querySelectorAll("header")[0] ||
+      null
+    );
+  }
+
+  // 只看作者名稱上方的文字，貼文內文和留言都可能剛好含有同樣的字。
+  function hasSocialContext(element, profile) {
+    const text = String(element?.textContent || "").toLowerCase();
+    const byline = String(profile?.textContent || "").toLowerCase();
+    const at = byline ? text.indexOf(byline) : -1;
+    if (at <= 0) return false;
+    const above = text.slice(0, at);
+    return socialContextLabels.some((label) => above.includes(label));
+  }
+
+  // 「──和某人」只代表作者和對方一起發文，不保證對方是朋友，不能當保留依據。
+  function hasFriendActivity(element) {
+    const profile = getProfileScope(element);
+    return Boolean(profile) && hasSocialContext(element, profile);
+  }
+
+  function hasProfileCta(profile) {
+    return ["[role='button']", "button", "a"].some((selector) =>
       [...profile.querySelectorAll(selector)].some((action) =>
-        /^(加入|追蹤|join|follow)$/i.test(
-          (action.innerText || action.textContent || "").trim(),
-        ),
+        ctaLabels.test((action.innerText || action.textContent || "").trim()),
       ),
     );
-    if (!hasAction) return false;
+  }
 
-    // Follow and join actions are normal on posts inside the group currently open.
+  function hasSuggestedProfileAction(element, locationLike) {
+    // 分享貼文裡可能還有另一段作者區塊，帶自己的加入按鈕，只看第一段。
+    const profile = getProfileScope(element);
+    if (!profile || !hasProfileCta(profile)) return false;
+    if (hasFriendActivity(element)) return false;
+
+    // 目前已開啟社團裡的貼文本來就有加入按鈕。
     const currentGroupPath = String(locationLike?.pathname || "").match(
       /^\/groups\/[^/]+/,
     )?.[0];
@@ -91,6 +123,11 @@
     return element?.closest("[role='dialog']") || element;
   }
 
+  // 使用者自己點開的對話框不標記，誤判一次就會讓整個彈窗空白或整個消失。
+  function isInDialog(element) {
+    return Boolean(element?.closest("[role='dialog']"));
+  }
+
   function componentName(type) {
     return typeof type === "function" ? type.displayName || type.name || "" : "";
   }
@@ -106,13 +143,16 @@
       const props = fiber.memoizedProps;
       if (componentName(fiber.type).includes("CometFeedUnitErrorBoundary")) {
         const element = findHostElement(fiber);
-        // Relay can omit recommendation fields while the rendered profile CTA remains available.
         const kind =
           (hasResharedReel(fiber) ? "friend-reel" : "") ||
           classifyFeedUnit(props?.feedUnit, props?.unitTypename) ||
           (hasSuggestedProfileAction(element, location) ? "suggested" : "");
+        // 資料層的推薦先判，朋友帶進來的貼文要在這裡再留一次。
+        const friendActivity = kind === "suggested" && hasFriendActivity(element);
         const target = getMarkerTarget(element);
-        if (target && kind) marked.set(target, kind);
+        if (target && kind && !friendActivity && !isInDialog(element)) {
+          marked.set(target, kind);
+        }
       }
       if (fiber.child) stack.push(fiber.child);
       if (fiber.sibling) stack.push(fiber.sibling);
@@ -149,6 +189,7 @@
     hasResharedReel,
     hasSuggestedProfileAction,
     getMarkerTarget,
+    isInDialog,
   });
   if (typeof document !== "undefined") {
     document.addEventListener("fcc:scan-facebook-data", requestScan);

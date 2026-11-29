@@ -9,6 +9,7 @@ const {
   getMarkerTarget,
   hasResharedReel,
   hasSuggestedProfileAction,
+  isInDialog,
 } = globalThis.FCCFacebookData;
 
 const suggestedProfileFixtures = await readFile(
@@ -29,8 +30,11 @@ function suggestedProfileFixture(name) {
   ];
   const profiles = (profileMatches.length ? profileMatches : [[null, "header", "", match[2]]]).map(
     ([, tag, , source]) => {
-      const links = [...source.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/gi)].map(
-        ([, href]) => ({ pathname: new URL(href, "https://www.facebook.com").pathname }),
+      const links = [...source.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].map(
+        ([, href, content]) => ({
+          pathname: new URL(href, "https://www.facebook.com").pathname,
+          textContent: content.replace(/<[^>]+>/g, "").trim(),
+        }),
       );
       const actions = [
         ...source.matchAll(/<(button|a)\b[^>]*>([\s\S]*?)<\/\1>/gi),
@@ -41,6 +45,7 @@ function suggestedProfileFixture(name) {
 
       return {
         tag: tag.toLowerCase(),
+        textContent: source.replace(/<[^>]+>/g, " "),
         querySelectorAll(selector) {
           if (selector === "a[href]") return links;
           if (selector === "header") return [];
@@ -56,6 +61,7 @@ function suggestedProfileFixture(name) {
 
   return {
     element: {
+      textContent: match[2].replace(/<[^>]+>/g, " "),
       querySelectorAll: (selector) => {
         if (selector === "[data-ad-rendering-role='profile_name']") return profiles;
         return selector === "header" ? profiles.filter((profile) => profile.tag === "header") : [];
@@ -73,21 +79,24 @@ test("classifies Facebook sponsored feed data", () => {
 
 test("classifies Facebook suggested feed data", () => {
   assert.equal(
-    classifyFeedUnit({ actors: [{ subscribe_status: "CAN_SUBSCRIBE" }] }),
-    "suggested",
-  );
-  assert.equal(
     classifyFeedUnit({ to: { viewer_forum_join_state: "CAN_JOIN" } }),
     "suggested",
   );
   assert.equal(classifyFeedUnit({}, "GroupsYouShouldJoinFeedUnit"), "suggested");
 });
 
+test("a followable author is not a suggested post", () => {
+  assert.equal(
+    classifyFeedUnit({ actors: [{ subscribe_status: "CAN_SUBSCRIBE" }] }),
+    "",
+  );
+});
+
 test("sponsored data takes precedence over suggested data", () => {
   assert.equal(
     classifyFeedUnit({
       sponsored_data: { ad_id: "ad" },
-      actors: [{ subscribe_status: "CAN_SUBSCRIBE" }],
+      to: { viewer_forum_join_state: "CAN_JOIN" },
     }),
     "sponsored",
   );
@@ -125,12 +134,40 @@ test("classifies a rendered group join link as suggested", () => {
   assert.equal(hasSuggestedProfileAction(host), true);
 });
 
-test("ignores follow actions on posts from the group currently open", () => {
+test("ignores join actions on posts from the group currently open", () => {
   const suggested = suggestedProfileFixture("suggested-profile-positive");
   const groupPost = suggestedProfileFixture("suggested-profile-negative");
 
   assert.equal(hasSuggestedProfileAction(suggested.element, suggested.location), true);
   assert.equal(hasSuggestedProfileAction(groupPost.element, groupPost.location), false);
+});
+
+test("hides a follow CTA on a post without tagged people", () => {
+  const follow = suggestedProfileFixture("follow-only");
+
+  assert.equal(hasSuggestedProfileAction(follow.element, follow.location), true);
+});
+
+test("hides a post that only says the author is with someone", () => {
+  const tagged = suggestedProfileFixture("tagged-author-only");
+
+  assert.equal(hasSuggestedProfileAction(tagged.element, tagged.location), true);
+});
+
+test("keeps a post that has another activity line above it", () => {
+  for (const name of ["comment-context", "tagged-context", "english-comment-context"]) {
+    const post = suggestedProfileFixture(name);
+    assert.equal(hasSuggestedProfileAction(post.element, post.location), false, name);
+  }
+});
+
+test("markers are not applied inside an open dialog", () => {
+  const dialog = { role: "dialog" };
+  const element = { closest: (selector) => (selector === "[role='dialog']" ? dialog : null) };
+  const feedCard = { closest: () => null };
+
+  assert.equal(isInDialog(element), true);
+  assert.equal(isInDialog(feedCard), false);
 });
 
 test("ignores join actions from a nested shared post on the homepage", () => {

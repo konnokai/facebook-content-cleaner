@@ -4,13 +4,13 @@
     <article data-case="suggested-profile-positive" data-path="/">
       <header data-ad-rendering-role="profile_name">
         <a href="/groups/example">Example community</a>
-        <button role="button">Follow</button>
+        <button role="button">加入</button>
       </header>
     </article>
     <article data-case="suggested-profile-negative" data-path="/groups/example">
       <header data-ad-rendering-role="profile_name">
         <a href="/groups/example/posts/sample">Example community post</a>
-        <button role="button">Follow</button>
+        <button role="button">加入</button>
       </header>
     </article>
     <article data-case="group-post-with-shared-group" data-path="/">
@@ -21,6 +21,39 @@
         <a href="/groups/shared">Shared community</a>
         <button role="button">加入</button>
       </div>
+    </article>
+    <article data-case="follow-only" data-path="/">
+      <header data-ad-rendering-role="profile_name">
+        <a href="/not-a-friend">A friend of a friend</a>
+        <button role="button">追蹤</button>
+      </header>
+    </article>
+    <article data-case="tagged-author-only" data-path="/">
+      <header data-ad-rendering-role="profile_name">
+        <a href="/not-a-friend">A friend of a friend</a>──和 <a href="/another-stranger">Another stranger</a>
+        <button role="button">追蹤</button>
+      </header>
+    </article>
+    <article data-case="comment-context" data-path="/">
+      <div>A friend 已留言回應。</div>
+      <header data-ad-rendering-role="profile_name">
+        <a href="/not-a-friend">A friend of a friend</a>
+        <button role="button">追蹤</button>
+      </header>
+    </article>
+    <article data-case="tagged-context" data-path="/">
+      <div>A friend 被標註在這則內容中。</div>
+      <header data-ad-rendering-role="profile_name">
+        <a href="/not-a-friend">A friend of a friend</a>
+        <button role="button">追蹤</button>
+      </header>
+    </article>
+    <article data-case="english-comment-context" data-path="/">
+      <div>A friend commented on a post.</div>
+      <header data-ad-rendering-role="profile_name">
+        <a href="/not-a-friend">A friend of a friend</a>
+        <button role="button">Follow</button>
+      </header>
     </article>
   </body>
 </html>
