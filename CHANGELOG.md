@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Restyle the Popup and Options pages with Facebook's interface conventions: system font, gray page, white cards, blue switches.
+
 ## 1.0.1 - 2026-11-29
 
 - Hide suggested feed cards that Facebook renders as `div[aria-posinset]` without an `article` role, using the label next to the author name.
