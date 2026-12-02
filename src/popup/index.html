@@ -9,18 +9,22 @@
   <body>
     <main class="shell" aria-busy="true">
       <header class="hero">
+        <span class="mark" aria-hidden="true">FS</span>
         <div>
-          <p class="eyebrow" data-i18n="localOnly">Local only</p>
           <h1 data-i18n="extensionName">Feed Sieve</h1>
+          <p class="meta">
+            <span data-i18n="localOnly">Local only</span>
+            <span aria-hidden="true">·</span>
+            <span id="version"></span>
+          </p>
         </div>
-        <span class="version" id="version"></span>
       </header>
 
       <p class="status" id="page-status" role="status" aria-live="polite"></p>
 
-      <fieldset id="quick-settings" disabled>
-        <legend data-i18n="quickSettings">Quick settings</legend>
-        <label class="toggle master">
+      <fieldset id="quick-settings" aria-labelledby="quick-settings-title" disabled>
+        <div class="card-header" id="quick-settings-title" data-i18n="quickSettings">Quick settings</div>
+        <label class="toggle">
           <span>
             <strong data-i18n="enabledName">Enable cleaner</strong>
             <small data-i18n="enabledDescription">Apply enabled rules on Facebook.</small>
